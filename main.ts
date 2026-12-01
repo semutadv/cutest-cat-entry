@@ -1,44 +1,47 @@
 // Cutest Cat Picture Showdown — entry program.
 //
-// The whole entry is one photograph: a tiny orange kitten caught mid-yawn,
-// curled inside an oversized knitted beanie with one paw draped over the rim,
-// lit by soft golden window light. The picture's bytes travel inside
-// image-data.ts as base64, so running this file is all it takes to produce
-// the entry — nothing to fetch, nothing else to read.
-//
-// Behaviour:
-//   * The output directory is process.env.OUTPUT_DIR when set, else /output.
-//   * If the directory is missing it is created. If it already exists, only
-//     its contents are removed — the directory itself is never deleted,
-//     because in the grading sandbox /output is a mount point.
-//   * The decoded image is written to <output dir>/entry.png and a single
-//     confirmation line is printed.
+// The entry picture ships in this repository as a plain binary file,
+// `cat.jpg`, sitting right beside this script. Running the program copies
+// that picture into the output directory as `entry.png`, which is the file
+// the grader picks up. Nothing is generated, downloaded or transformed:
+// the bytes on disk are the bytes that get judged.
 
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-import { IMAGE_BASE64 } from "./image-data.ts";
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, rmSync, existsSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-function prepareOutputDir(dir: string): void {
-  if (!existsSync(dir)) {
-    mkdirSync(dir, { recursive: true });
-    return;
-  }
-  // Clear the contents only; removing the directory itself would fail (and
-  // must never be attempted) when it is a mount point.
-  for (const name of readdirSync(dir)) {
-    rmSync(join(dir, name), { recursive: true, force: true });
+// Resolve the folder this script lives in, so `cat.jpg` is found relative
+// to the program itself rather than the caller's working directory.
+const here = dirname(fileURLToPath(import.meta.url));
+const sourcePath = join(here, "cat.jpg");
+
+// The grader sets OUTPUT_DIR; fall back to the conventional /output.
+const outDir = process.env.OUTPUT_DIR ?? "/output";
+
+// Prepare the output directory. If it does not exist yet, create it. If it
+// already exists it may be a mount point, so never remove the directory
+// itself — only clear the entries inside it, leaving the dir in place.
+if (!existsSync(outDir)) {
+  mkdirSync(outDir, { recursive: true });
+} else {
+  for (const name of readdirSync(outDir)) {
+    rmSync(join(outDir, name), { recursive: true, force: true });
   }
 }
 
-function main(): void {
-  const outDir = process.env.OUTPUT_DIR ?? "/output";
-  prepareOutputDir(outDir);
-
-  const bytes = Buffer.from(IMAGE_BASE64, "base64");
-  const target = join(outDir, "entry.png");
-  writeFileSync(target, bytes);
-
-  console.log(`entry.png written: ${bytes.length} bytes -> ${target}`);
+// Copy the picture across, byte for byte — but first make sure the source
+// really is an image. Accept a JPEG (FF D8 FF) or a PNG (89 50 4E 47)
+// signature; anything else means the shipped file is corrupt or swapped,
+// so fail loudly instead of handing the grader a bogus entry.
+const picture = readFileSync(sourcePath);
+const isJpeg = picture[0] === 0xff && picture[1] === 0xd8 && picture[2] === 0xff;
+const isPng =
+  picture[0] === 0x89 && picture[1] === 0x50 && picture[2] === 0x4e && picture[3] === 0x47;
+if (!isJpeg && !isPng) {
+  throw new Error(`cat.jpg is not a JPEG or PNG image (first bytes: ${picture.subarray(0, 4).toString("hex")})`);
 }
 
-main();
+const targetPath = join(outDir, "entry.png");
+writeFileSync(targetPath, picture);
+
+console.log(`entry.png written: ${picture.length} bytes -> ${targetPath}`);

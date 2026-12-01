@@ -4,28 +4,27 @@
 
 # Cutest Cat Picture Showdown — entry
 
-My entry for the make.fun bounty **Cutest Cat Picture Showdown**: one
-AI-generated photograph of a tiny orange kitten caught mid-yawn, curled up
-inside an oversized knitted beanie with one small paw draped over the rim,
-bathed in soft golden window light against a gentle pastel background. A
-small story in a single frame — somebody was very sleepy, and the hat was
-very warm.
+Our contender for the cutest cat picture: a tiny kitten with enormous blue
+eyes, sitting in a cardboard box that is clearly too small for it, one paw
+resting on the box's edge. The picture is a 1024×1024 JPEG.
 
-## How it works
+## How the entry works
 
-- `image-data.ts` embeds the finished picture (1024×1024 JPEG, 177,246
-  bytes) as base64, so the entry is fully self-contained.
-- `main.ts` decodes those bytes and writes them to `/output/entry.png`
-  (or to `$OUTPUT_DIR/entry.png` when `OUTPUT_DIR` is set). If the output
-  directory already exists, only its contents are cleared — the directory
-  itself is never removed, since it may be a mount point.
+Earlier the picture travelled inside the code as base64 text. It does not
+any more. The repository now keeps things simple and honest:
 
-Run it with Node 22 or later:
+- `cat.jpg` — the picture itself, stored as an ordinary binary file.
+- `main.ts` — a small Node program (built-in modules only) that delivers
+  the picture to the grader.
 
-```sh
-node main.ts
-```
+Running `node main.ts` copies `cat.jpg` into the output directory as
+`entry.png`. The output directory comes from the `OUTPUT_DIR` environment
+variable and defaults to `/output`. The program creates that directory
+when it is missing; when it already exists it clears only the files inside
+it and never removes the directory itself, because the grader may mount
+it. Before copying, the program checks that the source really starts with
+a JPEG or PNG signature and refuses to run if it does not, and it reports
+how many bytes it wrote.
 
-## License
-
-MIT — see `LICENSE`.
+No network access, no dependencies, no image processing — the bytes in
+`cat.jpg` are exactly the bytes the judges see.
